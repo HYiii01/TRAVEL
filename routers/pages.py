@@ -1,9 +1,12 @@
-from fastapi import APIRouter, Cookie, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Cookie, HTTPException, Query, Request, Depends, File, Form, Response, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from services.attraction_service import get_attractions
 from services.profile_service import get_authenticated_context
 from core.config import MAPBOX_ACCESS_TOKEN
+from services.unsplash_service import get_random_unsplash_photos
+from core.security import get_access_token, get_current_user_id
+from services.profile_service import update_profile_row, upload_avatar
 
 router = APIRouter()
 templates = Jinja2Templates(directory="templates")
@@ -78,3 +81,16 @@ async def get_profile(
         )
 
     return RedirectResponse(url="/login", status_code=303)
+
+@router.post("/api/user/avatar")
+@router.post("/api/user/avatar/upload")
+async def api_upload_avatar(
+    avatar: UploadFile = File(...),
+    access_token: str = Depends(get_access_token),
+    user_id: str = Depends(get_current_user_id),
+):
+    public_url = await upload_avatar(avatar, access_token, user_id)
+    return Response(
+        content=f'<img src="{public_url}" alt="Avatar" class="w-full h-full object-cover">',
+        media_type="text/html",
+    )
