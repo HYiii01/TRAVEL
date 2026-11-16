@@ -1,7 +1,8 @@
+import os
 import logging
 from datetime import datetime
 from typing import Any
-from fastapi import HTTPException
+from fastapi import HTTPException, UploadFile
 from supabase import Client, create_client
 from supabase.lib.client_options import SyncClientOptions
 
@@ -103,3 +104,39 @@ def update_profile_row(access_token: str, user_id: str, update_payload: dict[str
     except Exception:
         logger.exception("Failed to update profile for user %s", user_id)
         raise HTTPException(status_code=502, detail="Unable to update profile database.")
+
+async def upload_avatar(
+    avatar: UploadFile,
+    access_token: str,
+    user_id: str,
+) -> str:
+    allowed_types = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+    if avatar.content_type not in allowed_types:
+        raise HTTPException(status_code=400, detail="Unsupported image type")
+
+    content = await avatar.read()
+    if len(content) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Avatar must be smaller than 5 MB")
+
+    extension = (avatar.filename or "").rsplit(".", 1)[-1].lower()
+    extension = extension if extension in {"jpg", "jpeg", "png", "webp", "gif"} else "jpg"
+    file_path = f"{user_id}/{os.urandom(8).hex()}.{extension}"
+    try:
+        client = get_user_client(access_token)
+        client.storage.from_("avatars").upload(
+            file_path,
+            content,
+            {"content-type": avatar.content_type, "upsert": "true"},
+        )
+        public_url = client.storage.from_("avatars").get_public_url(file_path)
+    except Exception as exc:
+        logger.exception("Failed to upload avatar for user %s", user_id)
+        raise HTTPException(
+            status_code=502,
+            detail=f"Avatar upload failed: {str(exc)}",
+        ) from exc
+
+    if not public_url:
+        raise HTTPException(status_code=502, detail="Unable to obtain avatar URL")
+    update_profile_row(access_token, user_id, {"avatar_url": public_url})
+    return public_url
