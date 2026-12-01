@@ -3,6 +3,7 @@
 {% block content %}
 <div class="font-sans bg-slate-50 p-6">
 
+    <!-- ================= 3 KPI Statistics Cards ================= -->
     <div class="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-5">
         <!-- Card 1: GROUP TOTAL SPENT -->
         <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm flex flex-col justify-between">
@@ -71,5 +72,36 @@
             </div>
         </div>
     </div>
+
+    <!-- ================= OCR Scanner ================= -->
+     <div class="space-y-4 mt-6 max-w-5xl mx-auto">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="p-1.5 bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 rounded-lg">
+                    <i data-lucide="camera" class="w-4 h-4"></i>
+                </div>
+                <h2 class="text-base font-bold text-slate-900 dark:text-white">Smart Receipt OCR Scanner</h2>
+            </div>
+            <span class="text-xs text-slate-400 font-medium">Automatic currency detection & itemization</span>
+        </div>
+
+        <div class="bg-white dark:bg-slate-800/90 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-700/70 shadow-sm">
+
+            <div class="flex flex-col items-center">
+                <div class="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                    <i data-lucide="cloud-upload" class="w-6 h-6"></i>
+                </div>
+                <p class="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                    Drag receipt here or <span class="text-indigo-600 underline underline-offset-2">browse filesystem</span>
+                </p>
+                <p class="text-xs text-slate-400 mt-1">
+                    JPEG, PNG or PDF bills
+                </p>
+            </div>
+
+        </div>
+     </div>
+
+    
 </div>
 {% endblock %}
