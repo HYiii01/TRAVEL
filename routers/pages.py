@@ -94,3 +94,48 @@ async def api_upload_avatar(
         content=f'<img src="{public_url}" alt="Avatar" class="w-full h-full object-cover">',
         media_type="text/html",
     )
+
+@router.get("/expenses", response_class=HTMLResponse)
+async def get_expenses(
+    request: Request,
+    sb_access_token: str | None = Cookie(default=None, alias="sb-access-token"),
+):
+    context = get_authenticated_context(sb_access_token)
+    if not context:
+        return RedirectResponse(url="/login", status_code=303)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="expenses.html",
+        context=context,
+    )
+
+@router.get("/expensesexp", response_class=HTMLResponse)
+async def get_expenses(
+    request: Request,
+    sb_access_token: str | None = Cookie(default=None, alias="sb-access-token"),
+):
+    context = get_authenticated_context(sb_access_token)
+    if not context:
+        return RedirectResponse(url="/login", status_code=303)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="expenses(EXP).html",
+        context=context,
+    )
+
+@router.get("/profile settings", response_class=HTMLResponse)
+async def get_profile_settings(
+    request: Request,
+    sb_access_token: str | None = Cookie(default=None, alias="sb-access-token"),
+):
+    context = get_authenticated_context(sb_access_token)
+    if not context:
+        return RedirectResponse(url="/login", status_code=303)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="profile_settings.html",
+        context=context,
+    )
