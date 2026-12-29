@@ -1,6 +1,9 @@
 {% extends "dashboard.html" %}
 
 {% block content %}
+<script id="trips-data" type="application/json">{{ trips | default([]) | tojson }}</script>
+<script id="attractions-data" type="application/json">{{ attractions | default([]) | tojson }}</script>
+<script id="selected-trip-id" type="application/json">{{ selected_trip_id | default(None) | tojson }}</script>
 <link href="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.css" rel="stylesheet">
 <style>
     #tripMap .mapboxgl-ctrl-group {
@@ -45,7 +48,7 @@
             <template x-for="trip in trips" :key="trip.id">
                 <div @click="selectTrip(trip)" class="group cursor-pointer bg-white dark:bg-slate-800 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 hover:shadow-xl transition-all duration-300">
                     <div class="h-44 w-full overflow-hidden relative">
-                        <img :src="trip.cover" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                        <img :src="trip.cover || 'https://static.wixstatic.com/media/2d6c87_aeeda86d294d48b08c6dffdd859d91cd~mv2.jpg/v1/fill/w_980,h_511,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/2d6c87_aeeda86d294d48b08c6dffdd859d91cd~mv2.jpg'" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
                         <div class="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-transparent"></div>
                         <span class="absolute top-3 left-3 flex items-center gap-1 bg-white/95 dark:bg-slate-900/90 text-purple-700 dark:text-purple-300 text-xs font-bold px-2.5 py-1 rounded-full shadow-sm">
                             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-map-pin w-3.5 h-3.5"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path><circle cx="12" cy="10" r="3"></circle></svg>
@@ -59,6 +62,14 @@
                     </div>
                 </div>
             </template>
+            <a href="/trips/new" class="group min-h-[12.75rem] flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:border-purple-400 hover:bg-purple-50 dark:hover:bg-slate-700 hover:text-purple-600 transition">
+                <span class="flex h-12 w-12 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-300 group-hover:scale-110 transition">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14" />
+                    </svg>
+                </span>
+                <span class="text-sm font-bold">Create a New Trip</span>
+            </a>
         </div>
     </div>
 
@@ -109,7 +120,7 @@
                         </div>
                         <div class="space-y-2">
                             <template x-for="stop in day.stops" :key="stop.id">
-                                <div class="flex items-center gap-3 bg-white dark:bg-slate-800 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition cursor-pointer">
+                                <div @click="focusStop(stop)" class="flex items-center gap-3 bg-white dark:bg-slate-800 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition cursor-pointer">
                                     <img :src="stop.img" alt="" class="w-16 h-16 object-cover rounded-lg flex-shrink-0">
                                     <div class="flex flex-col justify-between flex-grow">
                                         <h5 class="text-sm font-semibold text-slate-800 dark:text-slate-200" x-text="stop.name"></h5>
@@ -144,6 +155,7 @@
     function travelApp() {
         return {
             trips: [],
+            attractions: [],
             currentTrip: null,
             selectedDayNum: 'all',
             map: null,
@@ -151,51 +163,58 @@
             mapReady: false,
             mapMessage: 'Select a trip to view its map',
             
-            async initApp() {
-                try {
-                    const res = await fetch('/static/attractions.json');
-                    const rawData = await res.json();
-                    
-                    if (Array.isArray(rawData) && rawData.length > 0 && !rawData[0].days) {
-                        const formattedStops = rawData.map((item, idx) => ({
-                            id: item.id || (idx + 1),
-                            name: item.name || item.title || 'Attraction',
-                            lat: parseFloat(item.lat || item.latitude),
-                            lng: parseFloat(item.lng || item.longitude),
-                            img: item.image_url || item.img || item.cover || '',
-                            desc: item.description || item.desc || ''
-                        }));
+            initApp() {
+                const rawTrips = JSON.parse(document.getElementById('trips-data')?.textContent || '[]');
+                const rawAttractions = JSON.parse(document.getElementById('attractions-data')?.textContent || '[]');
+                const serverSelectedId = JSON.parse(document.getElementById('selected-trip-id')?.textContent || 'null');
 
-                        this.trips = [{
-                            id: "malaysia-2025",
-                            title: "Malaysia Highlights",
-                            country: "Malaysia",
-                            cover: formattedStops[0]?.img,
-                            days: [
-                                {
-                                    day_num: 1,
-                                    date: "10/05",
-                                    stops: formattedStops.slice(0, 3)
-                                },
-                                {
-                                    day_num: 2,
-                                    date: "11/05",
-                                    stops: formattedStops.slice(3)
-                                }
-                            ]
-                        }];
-                    } else {
-                        this.trips = rawData;
-                    }
-                    const requestedTripId = new URLSearchParams(window.location.search).get('trip');
-                    const requestedTrip = this.trips.find((trip) => trip.id === requestedTripId);
-                    if (requestedTrip) {
-                        this.selectTrip(requestedTrip);
-                    }
-                } catch (e) {
-                    console.error("Failed to load /static/attractions.json", e);
-                    this.mapMessage = 'Unable to load trip data';
+                this.attractions = rawAttractions.map((item, idx) => ({
+                    id: item.id || (idx + 1),
+                    name: item.name || item.title || 'Attraction',
+                    lat: parseFloat(item.lat ?? item.latitude),
+                    lng: parseFloat(item.lng ?? item.longitude),
+                    img: item.image_url || item.img || item.cover || '',
+                    desc: item.description || item.desc || ''
+                }));
+
+                this.trips = rawTrips.map((trip) => ({
+                    ...trip,
+                    country: trip.country || trip.destination || 'Destination',
+                    days: Array.isArray(trip.days) && trip.days.length
+                        ? trip.days
+                        : this.buildDaysFromDates(trip),
+                }));
+
+                const queryTripId = new URLSearchParams(window.location.search).get('trip');
+                const targetId = serverSelectedId || queryTripId;
+                if (targetId) {
+                    const found = this.trips.find((trip) => String(trip.id) === String(targetId));
+                    if (found) this.selectTrip(found);
                 }
+            },
+
+            buildDaysFromDates(trip) {
+                if (!trip.start_date || !trip.end_date) {
+                    return [{ day_num: 1, date: trip.start_date || 'Day 1', stops: [] }];
+                }
+                const start = new Date(trip.start_date);
+                const end = new Date(trip.end_date);
+                if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+                    return [{ day_num: 1, date: trip.start_date, stops: [] }];
+                }
+                const days = [];
+                const cur = new Date(start);
+                let num = 1;
+                while (cur <= end && num <= 30) {
+                    days.push({
+                        day_num: num,
+                        date: cur.toISOString().slice(0, 10),
+                        stops: []
+                    });
+                    cur.setDate(cur.getDate() + 1);
+                    num++;
+                }
+                return days;
             },
 
             selectTrip(trip) {
@@ -294,7 +313,7 @@
             },
 
             focusStop(stop) {
-                if (!this.map) return;
+                if (!this.map || !Number.isFinite(stop.lat) || !Number.isFinite(stop.lng)) return;
                 
                 this.map.flyTo({
                     center: [stop.lng, stop.lat],
